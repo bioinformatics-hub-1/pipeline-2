@@ -59,7 +59,8 @@ jobs:
           script: |
             const fs = require('fs');
             const version = fs.readFileSync('VERSION', 'utf8').trim();
-            if (!/^\\d+\\.\\d+\\.\\d+$/.test(version)) {
+            const parts = version.split('.');
+            if (parts.length !== 3 || parts.some(part => !/^[0-9]+$/.test(part))) {
               core.setFailed('VERSION must use semantic versioning, for example 1.0.0');
               return;
             }

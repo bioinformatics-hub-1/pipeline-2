@@ -46,3 +46,42 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: container
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const version = fs.readFileSync('VERSION', 'utf8').trim();
+            if (!/^\\d+\\.\\d+\\.\\d+$/.test(version)) {
+              core.setFailed('VERSION must use semantic versioning, for example 1.0.0');
+              return;
+            }
+            const tag_name = `v${version}`;
+            try {
+              await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag: tag_name
+              });
+              core.info(`Release ${tag_name} already exists; no action required.`);
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.repos.createRelease({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag_name,
+                target_commitish: context.sha,
+                name: tag_name,
+                body: `Automated synthetic demonstration release ${tag_name}. See CHANGELOG.md. Not validated for clinical or production use.`,
+                draft: false,
+                prerelease: false
+              });
+              core.info(`Created release ${tag_name}.`);
+            }

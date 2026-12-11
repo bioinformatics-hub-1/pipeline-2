@@ -5,6 +5,8 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: read
@@ -74,7 +76,8 @@ jobs:
               core.info(`Release ${tag_name} already exists; no action required.`);
             } catch (error) {
               if (error.status !== 404) throw error;
-              await github.rest.repos.createRelease({
+              try {
+                await github.rest.repos.createRelease({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 tag_name,
@@ -83,6 +86,10 @@ jobs:
                 body: `Automated synthetic demonstration release ${tag_name}. See CHANGELOG.md. Not validated for clinical or production use.`,
                 draft: false,
                 prerelease: false
-              });
-              core.info(`Created release ${tag_name}.`);
+                });
+                core.info(`Created release ${tag_name}.`);
+              } catch (createError) {
+                if (createError.status !== 422) throw createError;
+                core.info(`Release ${tag_name} was created by another workflow run.`);
+              }
             }
